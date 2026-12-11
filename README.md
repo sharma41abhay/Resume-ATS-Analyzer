@@ -1,276 +1,86 @@
 # AI Resume ATS Analyzer
 
-An AI-powered full-stack Resume ATS Analyzer that parses PDF resumes, extracts structured information, compares resumes against job descriptions, and generates an ATS compatibility score with actionable feedback.
+Upload a PDF resume and compare it with a job description. The app estimates how closely the resume matches the job requirements and shows exact matches, related skills, missing requirements, and supporting evidence from the resume.
 
-## Overview
+## How it works
 
-Recruiters and Applicant Tracking Systems (ATS) often evaluate resumes against job requirements before a candidate reaches the interview stage. This project helps candidates understand how well their resume matches a specific job description.
+PyMuPDF extracts text and layout information from the resume. The backend uses spaCy and rule-based parsing to identify resume sections, normalize skill aliases, and group job requirements. The ATS analyzer combines exact skill matching, related-skill rules, and semantic similarity from the `all-MiniLM-L6-v2` Sentence Transformers model. The React dashboard displays the resulting score and recommendations.
 
-The application combines PDF parsing, NLP-based skill extraction, rule-based requirement analysis, and semantic similarity using Sentence Transformers to produce a practical ATS analysis.
+Use a PDF with selectable text. Image-only scans require OCR before upload. The score estimates resume-to-job alignment and may differ from scores produced by an employer's ATS.
 
-## Features
+## Run locally
 
-- Upload a resume in PDF format
-- Extract resume text and structured information
-- Detect skills and normalize common skill aliases
-- Analyze a job description against the resume
-- Identify exact matches, related skills, missing skills, and resume-only skills
-- Group job requirements into meaningful categories
-- Semantic matching using `all-MiniLM-L6-v2`
-- Hybrid ATS scoring combining exact matching and semantic similarity
-- Targeted resume evidence for requirements
-- REST API built with FastAPI
-- React + Vite frontend
-- Responsive dashboard-style interface
-- Automated backend tests with pytest
+You need Python with pip, Node.js 22.13 or later with npm, and internet access to install dependencies and download the embedding model.
 
-## Tech Stack
-
-### Backend
-
-- Python
-- FastAPI
-- Uvicorn
-- PyMuPDF
-- NLP processing
-- Sentence Transformers
-- PyTorch
-- pytest
-
-### Frontend
-
-- React
-- Vite
-- JavaScript
-- Axios
-- CSS
-
-## Architecture
-
-```text
-Resume PDF
-    │
-    ▼
-PDF Parser
-    │
-    ▼
-Resume Parser + NLP Processing
-    │
-    ▼
-ATS Analyzer
- ┌──────────────────────────────┐
- │ Exact Skill Matching         │
- │ Requirement Analysis         │
- │ Semantic Matching            │
- │ Hybrid ATS Scoring           │
- │ Resume Evidence              │
- └──────────────┬───────────────┘
-                │
-                ▼
-       ATS Score + Results
-       + Recommendations
-```
-
-## Project Structure
-
-```text
-AI-Resume-ATS-Analyzer/
-│
-├── backend/
-│   ├── app/
-│   │   ├── main.py
-│   │   ├── routes/
-│   │   │   └── resume.py
-│   │   └── services/
-│   │       ├── ats_analyzer.py
-│   │       ├── nlp_processor.py
-│   │       ├── pdf_parser.py
-│   │       ├── resume_analyzer.py
-│   │       ├── resume_parser.py
-│   │       └── semantic_matcher.py
-│   │
-│   ├── tests/
-│   │   ├── fixtures/
-│   │   │   └── sample_resume.pdf
-│   │   ├── test_ats_analyzer.py
-│   │   ├── test_resume_api.py
-│   │   └── test_semantic_matcher.py
-│   │
-│   └── requirements.txt
-│
-├── frontend/
-│   ├── src/
-│   │   ├── assets/
-│   │   │   └── hero.png
-│   │   ├── App.jsx
-│   │   ├── App.css
-│   │   ├── index.css
-│   │   └── main.jsx
-│   ├── package.json
-│   └── vite.config.js
-│
-└── .gitignore
-```
-
-## Running Locally
-
-### 1. Clone the repository
-
-```bash
+```powershell
 git clone https://github.com/sharma41abhay/Resume-ATS-Analyzer.git
 cd Resume-ATS-Analyzer
 ```
 
-### 2. Start the backend
+### Start the backend
 
-From the project root:
+From the repository root in PowerShell, create a virtual environment and start FastAPI.
 
 ```powershell
 cd backend
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-The API will be available at:
+The requirements install the spaCy English model. The first API startup downloads the Sentence Transformers model if it is missing from the local cache. Open [Swagger UI](http://127.0.0.1:8000/docs) to try the API.
 
-```text
-http://127.0.0.1:8000
-```
+### Start the frontend
 
-Interactive API documentation:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-### 3. Start the frontend
-
-Open a second terminal:
+From the repository root in a second terminal, run the Vite development server.
 
 ```powershell
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Vite will display the local frontend URL. The application commonly runs on:
+Open [http://localhost:5173](http://localhost:5173), select a resume PDF, paste a job description, and submit the form. The frontend sends requests to `http://127.0.0.1:8000`. The backend allows browser requests from localhost and 127.0.0.1 on ports 5173 and 5174.
 
-```text
-http://localhost:5173
-```
+## API
 
-If that port is occupied, Vite may select another available port.
+| Endpoint | Request | Response |
+| --- | --- | --- |
+| `GET /` | No body | API status message |
+| `POST /resume/upload` | Multipart PDF field `file` | Filename and parsed resume |
+| `POST /resume/analyze` | Multipart PDF field `file` and text field `job_description` | Filename, parsed resume, and ATS analysis in `ats` |
 
-## API Endpoints
-
-### Upload Resume
-
-```http
-POST /resume/upload
-```
-
-Accepts a PDF resume and returns parsed resume information.
-
-### Analyze Resume
-
-```http
-POST /resume/analyze
-```
-
-Accepts:
-
-- `file` — Resume PDF
-- `job_description` — Job description text
-
-Returns:
-
-- Parsed resume data
-- ATS score
-- Job skill analysis
-- Exact matches
-- Related matches
-- Missing skills
-- Recommendations
-- Semantic matching information
-
-## ATS Analysis
-
-The analyzer uses a hybrid approach instead of relying only on keyword counting.
-
-### Exact Matching
-
-Direct matches between resume skills and job requirements receive the strongest match signal.
-
-### Semantic Matching
-
-Sentence Transformers compare resume evidence with job requirements. This helps identify related concepts even when the wording differs.
-
-Model:
-
-```text
-all-MiniLM-L6-v2
-```
-
-### Technology-Aware Matching
-
-Technology-specific relationships are handled separately from general semantic relationships. For example, related technologies can receive partial credit without being incorrectly treated as exact matches.
-
-### Hybrid Scoring
-
-The final ATS score combines requirement matching and semantic evidence to provide a more useful estimate of resume-job compatibility.
-
-## Example
-
-For a backend developer position, the analyzer can distinguish between:
-
-| Requirement | Example result |
-|---|---|
-| Python | Exact match |
-| FastAPI / Django | Exact or related match |
-| REST API | Exact/semantic match |
-| PostgreSQL | Related when another SQL database is present |
-| Git / GitHub | Exact match |
-| Docker | Missing when not present |
-| AWS / Cloud | Missing or semantically related |
-
-This allows the application to highlight genuine skill gaps rather than simply counting keywords.
-
-## Testing
-
-From the `backend` directory:
+From the repository root, try an analysis with the included test fixture.
 
 ```powershell
-.\venv\Scripts\Activate.ps1
-pytest -q
+curl.exe -F "file=@backend/tests/fixtures/sample_resume.pdf;type=application/pdf" -F "job_description=Seeking a backend developer with Python, FastAPI, and SQL experience." http://127.0.0.1:8000/resume/analyze
 ```
 
-The test suite covers:
+## Project layout
 
-- ATS analyzer logic
-- Resume API endpoints
-- Semantic matching
+| Path | Purpose |
+| --- | --- |
+| `backend/app/main.py` | FastAPI entry point and CORS configuration |
+| `backend/app/routes/resume.py` | PDF upload and analysis routes |
+| `backend/app/services/` | PDF extraction, resume parsing, NLP, and ATS scoring |
+| `backend/tests/` | pytest suite and sample PDF fixture |
+| `frontend/src/` | React dashboard and styles |
 
-## Future Improvements
+## Tests and checks
 
-- Resume improvement suggestions based on missing requirements
-- Resume formatting and ATS readability checks
-- Job-description keyword weighting
-- Skill-gap visualizations
-- User accounts and saved analyses
-- Production database integration
-- Cloud deployment
-- More robust section-aware resume parsing
+Run the API, scoring, and semantic matching tests from `backend/`.
 
-## Project Status
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
 
-**Working full-stack prototype**
+Run the lint and production build checks from `frontend/`.
 
-The backend API, resume parsing pipeline, ATS analysis, semantic matching, automated tests, and React frontend are implemented and integrated.
+```powershell
+npm run lint
+npm run build
+```
 
-## Author
+## Authors
 
-**Abhay Sharma**
-
-GitHub: https://github.com/sharma41abhay
+[Abhay Sharma](https://github.com/sharma41abhay) and Chaahit Sharma
